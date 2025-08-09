@@ -1,30 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8" />
 <title>CheesyChess</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessboardjs@1.0.0/www/css/chessboard.css">
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chessboardjs@1.0.0/www/css/chessboard.css" />
 <style>
   :root{--bg:#0c0f14;--fg:#e9eef5;--muted:#9fb3c8;--card:#141a27;--brand:#4da3ff}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--fg)}
-  header{padding:16px 14px;text-align:center} h1{margin:0 0 6px;font-size:22px}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--fg)}
+  header{padding:16px 14px;text-align:center}
+  h1{margin:0 0 6px;font-size:22px}
   .wrap{max-width:1100px;margin:0 auto;padding:10px}
-  .grid{display:grid;gap:12px;grid-template-columns:1fr} @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+  .grid{display:grid;gap:12px;grid-template-columns:1fr}
+  @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
   .card{background:var(--card);border:1px solid #21293b;border-radius:12px;padding:12px}
   label{display:block;margin:8px 0 4px;color:var(--muted);font-size:13px}
-  select,button{width:100%;padding:10px;border-radius:10px;border:1px solid #29324a;background:#0f1420;color:var(--fg)}
+  select,button,input[type="checkbox"]{padding:10px;border-radius:10px;border:1px solid #29324a;background:#0f1420;color:var(--fg)}
+  select,button{width:100%}
   button.primary{background:var(--brand);color:#06101f;border:none;font-weight:700}
   #board{max-width:520px;margin:10px auto}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .tiny{font-size:12px;color:var(--muted)}
-  .locked{opacity:.5}
+  /* Modal */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
+  .modal .box{background:#0f1420;border:1px solid #263148;border-radius:12px;max-width:520px;width:100%;padding:14px}
+  .box h3{margin:0 0 8px}
+  .box .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .progress{height:10px;background:#1e2a3f;border-radius:99px;overflow:hidden;margin-top:6px}
+  .progress > span{display:block;height:100%;background:var(--brand);width:0%}
 </style>
 </head>
 <body>
 <header>
   <h1>♟️ CheesyChess</h1>
-  <div class="tiny">Classic or Speed. 7 AI levels. Skins & boards unlock as you win.</div>
+  <div class="tiny">Classic or Speed. 7 AI levels. Level Mode 1–100 (boss every 10). Stats & unlocks saved locally.</div>
 </header>
 
 <div class="wrap grid">
@@ -34,6 +44,10 @@
     <div class="row" style="margin-top:10px">
       <button id="newBtn" class="primary">New Game</button>
       <button id="undoBtn">Undo</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="statsBtn">Stats</button>
+      <button id="retryBtn">Retry Last Level</button>
     </div>
   </section>
 
@@ -46,7 +60,7 @@
       <option value="10">Speed 10|0</option>
     </select>
 
-    <label>AI Level</label>
+    <label>AI Level (disabled when Level Mode is on)</label>
     <select id="levelSel">
       <option value="1">Very Easy</option>
       <option value="2">Rookie</option>
@@ -57,7 +71,18 @@
       <option value="7">Legendary</option>
     </select>
 
-    <label>Play as</label>
+    <div style="margin-top:10px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px">
+      <input id="lvlModeChk" type="checkbox" />
+      <div>
+        <div class="tiny">Level Mode (1–100). Boss every 10 levels.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+          <select id="lvlSel"></select>
+          <button id="lvlInfoBtn">Level Info</button>
+        </div>
+      </div>
+    </div>
+
+    <label style="margin-top:10px">Play as</label>
     <select id="colorSel">
       <option value="auto">Auto (random)</option>
       <option value="w">White</option>
@@ -74,259 +99,253 @@
       <div class="tiny">Wins: <span id="wins">0</span></div>
       <div class="tiny" style="text-align:right">Time: <span id="clock">—</span></div>
     </div>
+    <div class="row" style="margin-top:8px">
+      <button id="resetWinsBtn">Reset Wins/Stats (local)</button>
+      <button id="swapSidesBtn">Swap Sides</button>
+    </div>
   </section>
 </div>
 
-<!-- libs -->
+<!-- Stats Modal -->
+<div class="modal" id="statsModal">
+  <div class="box">
+    <h3>📊 Your Stats</h3>
+    <div class="grid2">
+      <div><b>Total games</b><br><span id="stGames">0</span></div>
+      <div><b>Wins</b><br><span id="stWins">0</span></div>
+      <div><b>Win %</b><br><span id="stWinPct">0%</span></div>
+      <div><b>Avg pieces taken</b><br><span id="stAvgCaps">0.0</span></div>
+      <div><b>Highest level</b><br><span id="stHiLvl">1</span></div>
+      <div><b>Current level</b><br><span id="stCurLvl">1</span></div>
+    </div>
+    <div style="margin-top:10px">
+      <div class="tiny">Level Mode progress</div>
+      <div class="progress"><span id="lvlProgBar" style="width:0%"></span></div>
+      <div class="tiny" id="lvlProgText" style="margin-top:4px">0% complete</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="closeStats">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.13.4/chess.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chessboardjs@1.0.0/www/js/chessboard.js"></script>
-
-<!-- sounds (tiny base64 beeps) -->
-<audio id="sndMove" preload="auto" src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAA..."></audio>
-<audio id="sndCap"  preload="auto" src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAA..."></audio>
-
 <script>
-/* ========= Progress / Unlocks ========= */
-const LS = (k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||'null'):(localStorage.setItem(k,JSON.stringify(v)),v);
-const state = {
+/* ===== Helpers / Storage ===== */
+const LS=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||'null'):(localStorage.setItem(k,JSON.stringify(v)),v);
+const $=s=>document.querySelector(s);
+
+/* ===== Persistent State ===== */
+const state={
   wins: LS('cc_wins') ?? 0,
   skin: LS('cc_skin') ?? 0,
   boardTheme: LS('cc_board') ?? 0,
+  mode: LS('cc_mode') ?? 'classic',
+  level: LS('cc_level') ?? 3,
+  side: LS('cc_side') ?? 'auto',
+  games: LS('cc_games') ?? 0,
+  totalPlayerCaps: LS('cc_caps') ?? 0,
+  lvlMode: LS('cc_lvlMode') ?? false,
+  lvlCurrent: LS('cc_lvlCurrent') ?? 1,
+  lvlHighest: LS('cc_lvlHighest') ?? 1
 };
-document.getElementById('wins').textContent = state.wins;
+$('#wins').textContent = state.wins;
 
-/* ---- Generate 100 piece “skins” (simple color themes) ---- */
-const skins = Array.from({length:100}, (_,i)=>({
+/* ===== UI Elements ===== */
+const modeSel=$('#modeSel'), levelSel=$('#levelSel'), colorSel=$('#colorSel'),
+      skinSel=$('#skinSel'), boardSel=$('#boardSel'), clockEl=$('#clock'),
+      lvlModeChk=$('#lvlModeChk'), lvlSel=$('#lvlSel');
+
+/* ===== Build Level Select (1–100, lock > highest) ===== */
+function buildLevels(){
+  lvlSel.innerHTML='';
+  for(let i=1;i<=100;i++){
+    const o=document.createElement('option');
+    o.value=i;
+    const boss=(i%10===0);
+    o.textContent=boss?`Level ${i} — BOSS`:`Level ${i}`;
+    if(i>state.lvlHighest) o.disabled=true;
+    lvlSel.appendChild(o);
+  }
+  lvlSel.value=state.lvlCurrent;
+}
+buildLevels();
+
+/* ===== Skins & Boards ===== */
+const skins = Array.from({length:100},(_,i)=>({
   id:i,
-  name: i<10?`Classic ${i+1}` :
-        i<20?`Pastel ${i-9}` :
-        i<30?`Neon ${i-19}` :
-        i<40?`Metal ${i-29}` :
-        i<50?`Candy ${i-39}` :
-        i<60?`Sunset ${i-49}` :
-        i<70?`Aurora ${i-59}` :
-        i<80?`Retro ${i-69}` :
-        i<90?`Galaxy ${i-79}` : `Mythic ${i-89}`,
-  // wins needed: start easy, scales up
-  needWins: i<10?0 : i<20?5 : i<30?10 : i<40?15 : i<50?20 : i<60?25 : i<70?35 : i<80?45 : i<90?60 : 80,
-  // light/dark piece colors (simple tint applied with CSS filter over SVG sprites)
-  light: `hsl(${(i*13)%360} 60% 88%)`,
-  dark:  `hsl(${(i*13+180)%360} 65% 28%)`
+  name:i<10?`Classic ${i+1}`:i<20?`Pastel ${i-9}`:i<30?`Neon ${i-19}`:i<40?`Metal ${i-29}`:i<50?`Candy ${i-39}`:i<60?`Sunset ${i-49}`:i<70?`Aurora ${i-59}`:i<80?`Retro ${i-69}`:i<90?`Galaxy ${i-79}`:`Mythic ${i-89}`,
+  needWins:i<10?0:i<20?5:i<30?10:i<40?15:i<50?20:i<60?25:i<70?35:i<80?45:i<90?60:80,
+  light:`hsl(${(i*13)%360} 60% 88%)`, dark:`hsl(${(i*13+180)%360} 65% 28%)`
 }));
-
-/* ---- 10 board themes (harder unlocks) ---- */
-const boards = [
-  {name:"Classic Brown", a:"#b58863", b:"#f0d9b5", needWins:0},
-  {name:"Slate", a:"#708090", b:"#dfe6ee", needWins:5},
-  {name:"Forest", a:"#3f6f3a", b:"#e3f2e7", needWins:10},
-  {name:"Charcoal", a:"#2a2f36", b:"#d8dee9", needWins:15},
-  {name:"Ocean", a:"#2563eb", b:"#e0f2fe", needWins:20},
-  {name:"Sunset", a:"#fb923c", b:"#ffedd5", needWins:30},
-  {name:"Grape", a:"#6d28d9", b:"#ede9fe", needWins:40},
-  {name:"Mint", a:"#10b981", b:"#d1fae5", needWins:55},
-  {name:"Carbon", a:"#111827", b:"#374151", needWins:70},
-  {name:"Mythic Gold", a:"#b45309", b:"#fef3c7", needWins:90},
+const boards=[
+  {name:"Classic Brown",a:"#b58863",b:"#f0d9b5",needWins:0},
+  {name:"Slate",a:"#708090",b:"#dfe6ee",needWins:5},
+  {name:"Forest",a:"#3f6f3a",b:"#e3f2e7",needWins:10},
+  {name:"Charcoal",a:"#2a2f36",b:"#d8dee9",needWins:15},
+  {name:"Ocean",a:"#2563eb",b:"#e0f2fe",needWins:20},
+  {name:"Sunset",a:"#fb923c",b:"#ffedd5",needWins:30},
+  {name:"Grape",a:"#6d28d9",b:"#ede9fe",needWins:40},
+  {name:"Mint",a:"#10b981",b:"#d1fae5",needWins:55},
+  {name:"Carbon",a:"#111827",b:"#374151",needWins:70},
+  {name:"Mythic Gold",a:"#b45309",b:"#fef3c7",needWins:90},
 ];
-
-/* ========= Populate selects with lock info ========= */
-const skinSel = document.getElementById('skinSel');
-const boardSel = document.getElementById('boardSel');
-
-function refreshUnlocks() {
-  skinSel.innerHTML = '';
-  skins.forEach((s,idx)=>{
-    const o = document.createElement('option');
-    o.value = idx;
-    const locked = state.wins < s.needWins;
-    o.textContent = locked ? `🔒 ${s.name} — ${s.needWins} wins` : `${s.name}`;
-    if (locked) o.disabled = true;
-    skinSel.appendChild(o);
-  });
-  skinSel.value = state.skin;
-
-  boardSel.innerHTML='';
-  boards.forEach((b,idx)=>{
-    const o = document.createElement('option');
-    o.value = idx;
-    const locked = state.wins < b.needWins;
-    o.textContent = locked ? `🔒 ${b.name} — ${b.needWins} wins` : b.name;
-    if (locked) o.disabled = true;
-    boardSel.appendChild(o);
-  });
-  boardSel.value = state.boardTheme;
+function refreshUnlocks(){
+  skinSel.innerHTML=''; skins.forEach((s,i)=>{const o=document.createElement('option');o.value=i;const locked=state.wins<s.needWins;o.textContent=locked?`🔒 ${s.name} — ${s.needWins} wins`:s.name;o.disabled=locked;skinSel.appendChild(o);}); skinSel.value=state.skin;
+  boardSel.innerHTML=''; boards.forEach((b,i)=>{const o=document.createElement('option');o.value=i;const locked=state.wins<b.needWins;o.textContent=locked?`🔒 ${b.name} — ${b.needWins} wins`:b.name;o.disabled=locked;boardSel.appendChild(o);}); boardSel.value=state.boardTheme;
 }
 refreshUnlocks();
 
-/* ========= Chess + AI ========= */
-let game = new Chess();
-let board;
-let timers = {w:0,b:0}, interval=null;
+/* ===== Sounds (WebAudio) ===== */
+let audioCtx; function beep(f=660,d=0.06,v=0.07){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(audioCtx.destination);o.start();setTimeout(()=>o.stop(),d*1000);}catch(e){}}
+const moveSound=()=>beep(660,0.06,0.07), capSound=()=>beep(220,0.08,0.09);
 
-const levelSel = document.getElementById('levelSel');
-const modeSel  = document.getElementById('modeSel');
-const colorSel = document.getElementById('colorSel');
-const sndMove = document.getElementById('sndMove');
-const sndCap  = document.getElementById('sndCap');
-const clockEl = document.getElementById('clock');
-const statusEl= document.getElementById('status');
+/* ===== Board Theme ===== */
+function setBoardTheme(){const b=boards[state.boardTheme];let s=document.getElementById('boardThemeCss');if(!s){s=document.createElement('style');s.id='boardThemeCss';document.head.appendChild(s);}s.textContent=`.white-1e1d7{background:${b.b}} .black-3c85d{background:${b.a}}`;document.body.style.setProperty('--brand',skins[state.skin].light);}
+setBoardTheme();
 
-function aiParams(level){
-  // map 1..7 to depth/time
-  const map = {
-    1:{depth:1, noise:0.7}, // Very Easy
-    2:{depth:2, noise:0.4}, // Rookie
-    3:{depth:3, noise:0.2}, // Amateur
-    4:{depth:3, noise:0.05},// Adv Amateur
-    5:{depth:4, noise:0},   // Semi-Pro
-    6:{depth:5, noise:0},   // Pro
-    7:{depth:6, noise:0},   // Legendary (slowest)
-  };
-  return map[level] || map[3];
-}
+/* ===== Chess + AI ===== */
+let game=new Chess(), board, humanSide=state.side==='auto'?(Math.random()<.5?'w':'b'):state.side, timers={w:0,b:0}, interval=null, playerCapsThisGame=0, gameFinished=false;
 
 function pieceValue(t){return {p:100,n:320,b:330,r:500,q:900,k:20000}[t]||0;}
-function evalBoard(boardArr){
-  let sum=0;
-  for (const row of boardArr) for(const p of row){
-    if(!p) continue;
-    sum += (p.color==='w'?1:-1)*pieceValue(p.type);
-  }
-  return sum;
+function evalBoard(arr){let s=0;for(const r of arr)for(const p of r){if(!p)continue;s+=(p.color==='w'?1:-1)*pieceValue(p.type);}return s;}
+
+/* Manual AI menu levels */
+function aiParamsLevelMenu(level){return{1:{depth:1,noise:.7},2:{depth:2,noise:.4},3:{depth:3,noise:.2},4:{depth:3,noise:.05},5:{depth:4,noise:0},6:{depth:5,noise:0},7:{depth:6,noise:0}}[+level]||{depth:3,noise:.2};}
+
+/* Level Mode scaling (1–100). Boss every 10 -> deeper search + no noise */
+function aiParamsFromStage(stage){
+  const boss = stage%10===0;
+  const baseDepth = 1 + Math.floor(stage/18);
+  const extra = boss ? 2 : Math.floor((stage%10)/4);
+  const depth = Math.min(6, baseDepth + extra);
+  const noise = boss ? 0 : Math.max(0, 0.5 - stage*0.004);
+  return {depth, noise, boss};
 }
 
-function minimax(depth, game, alpha, beta, maximizing){
-  if (depth===0) return evalBoard(game.board());
-  const moves = game.ugly_moves();
-  if (maximizing){
-    let best=-1e9;
-    for(const m of moves){game.ugly_move(m); best=Math.max(best, minimax(depth-1,game,alpha,beta,false)); game.undo(); alpha=Math.max(alpha,best); if(beta<=alpha) break;}
-    return best;
-  } else {
-    let best=1e9;
-    for(const m of moves){game.ugly_move(m); best=Math.min(best, minimax(depth-1,game,alpha,beta,true)); game.undo(); beta=Math.min(beta,best); if(beta<=alpha) break;}
-    return best;
-  }
-}
-
+function minimax(depth,g,a,b,maxing){if(depth===0)return evalBoard(g.board());const moves=g.ugly_moves();if(maxing){let best=-1e9;for(const m of moves){g.ugly_move(m);best=Math.max(best,minimax(depth-1,g,a,b,false));g.undo();a=Math.max(a,best);if(b<=a)break;}return best;}else{let best=1e9;for(const m of moves){g.ugly_move(m);best=Math.min(best,minimax(depth-1,g,a,b,true));g.undo();b=Math.min(b,best);if(b<=a)break;}return best;}}
 function bestMove(){
-  const {depth,noise}=aiParams(parseInt(levelSel.value));
-  let bestScore=-1e9, best;
+  const p = state.lvlMode ? aiParamsFromStage(state.lvlCurrent) : aiParamsLevelMenu(levelSel.value);
+  let bestScore=-1e9,best;
   for(const m of game.ugly_moves()){
     game.ugly_move(m);
-    let score = -minimax(depth-1, game, -1e9, 1e9, false);
+    let score = -minimax(p.depth-1, game, -1e9, 1e9, false);
     game.undo();
-    if(noise>0) score += (Math.random()*2-1)*noise*200; // randomness for easier levels
-    if(score>bestScore){bestScore=score; best=m;}
+    if(p.noise>0) score += (Math.random()*2-1)*p.noise*200;
+    if(score>bestScore){bestScore=score;best=m;}
   }
   return best;
 }
 
-/* ========= UI / Board ========= */
-function setBoardTheme(){
-  const b = boards[state.boardTheme];
-  const style = document.createElement('style');
-  style.id = 'boardThemeCss';
-  style.textContent = `
-  .white-1e1d7 { background: ${b.b} }
-  .black-3c85d { background: ${b.a} }
-  `;
-  const old=document.getElementById('boardThemeCss'); if(old) old.remove();
-  document.head.appendChild(style);
-}
-setBoardTheme();
+/* ===== Clocks ===== */
+const statusEl=$('#status');
+function startClocks(){ if(modeSel.value==='classic'){clockEl.textContent='—';return;} const mins=parseInt(modeSel.value);timers={w:mins*60,b:mins*60};updateClockUI(); if(interval)clearInterval(interval); interval=setInterval(()=>{const t=game.turn()==='w'?'w':'b';timers[t]--; if(timers[t]<=0){clearInterval(interval); statusEl.textContent=`${t==='w'?'White':'Black'} flagged — other side wins!`; endGame(true,true);} updateClockUI();},1000);}
+function updateClockUI(){const f=s=>`${Math.max(0,Math.floor(s/60))}:${String(Math.max(0,s%60)).padStart(2,'0')}`;clockEl.textContent=`W ${f(timers.w)} | B ${f(timers.b)}`;}
 
-function playSound(capture=false){
-  (capture?sndCap:sndMove).currentTime=0;
-  (capture?sndCap:sndMove).play().catch(()=>{});
+/* ===== Board Hooks ===== */
+function onDragStart(src,piece){ if(game.game_over())return false; if(humanSide==='w'&&piece.startsWith('b'))return false; if(humanSide==='b'&&piece.startsWith('w'))return false; }
+function onDrop(source,target){
+  const move=game.move({from:source,to:target,promotion:'q'});
+  if(move===null)return 'snapback';
+  if(move.captured) playerCapsThisGame++;
+  (move.captured?capSound:moveSound)();
+  board.position(game.fen()); updateStatus();
+  setTimeout(()=>{
+    if(game.game_over())return;
+    const m=bestMove(); const willCap=m.captured;
+    game.ugly_move(m); board.position(game.fen()); (willCap?capSound:moveSound)(); updateStatus();
+  },220);
 }
-
-function startClocks(){
-  if(modeSel.value==='classic'){clockEl.textContent='—'; return;}
-  const mins=parseInt(modeSel.value);
-  timers={w:mins*60,b:mins*60};
-  updateClockUI();
-  if(interval) clearInterval(interval);
-  interval=setInterval(()=>{
-    const t = game.turn()==='w'?'w':'b';
-    timers[t]--; if(timers[t]<=0){clearInterval(interval); statusEl.textContent=`${t==='w'?'White':'Black'} flagged — other side wins!`; endGame(true);}
-    updateClockUI();
-  },1000);
-}
-function updateClockUI(){
-  const f=s=>`${Math.max(0,Math.floor(s/60))}:${String(Math.max(0,s%60)).padStart(2,'0')}`;
-  clockEl.textContent = `W ${f(timers.w)} | B ${f(timers.b)}`;
-}
+function onSnapEnd(){ board.position(game.fen()); }
 
 function updateStatus(){
-  if(game.in_checkmate()){ statusEl.textContent = `Checkmate — ${game.turn()==='w'?'Black':'White'} wins`; endGame(true); return;}
-  if(game.in_draw()){ statusEl.textContent = `Draw`; endGame(false); return;}
+  if(game.in_checkmate()){ statusEl.textContent=`Checkmate — ${game.turn()==='w'?'Black':'White'} wins`; endGame(true); return; }
+  if(game.in_draw()){ statusEl.textContent='Draw'; endGame(false); return; }
   statusEl.textContent = `${game.turn()==='w'?'White':'Black'} to move` + (game.in_check()?' — check!':'');
 }
 
 function endGame(awardWin){
+  if(gameFinished) return;
+  gameFinished=true;
   if(interval) clearInterval(interval);
-  if(awardWin){
-    const winner = game.turn()==='w'?'b':'w';
-    // only count as a win if human wins vs AI
-    if((humanSide==='w' && winner==='w') || (humanSide==='b' && winner==='b')){
-      state.wins++; LS('cc_wins',state.wins); document.getElementById('wins').textContent=state.wins; refreshUnlocks();
-    }
+
+  state.games++; LS('cc_games',state.games);
+  LS('cc_caps', state.totalPlayerCaps = (state.totalPlayerCaps + playerCapsThisGame));
+
+  const winner = game.turn()==='w'?'b':'w';
+  const humanWon = (humanSide===winner);
+
+  if(awardWin && humanWon){ state.wins++; LS('cc_wins',state.wins); }
+  $('#wins').textContent = state.wins;
+  refreshUnlocks();
+
+  if(state.lvlMode && humanWon){
+    if(state.lvlCurrent===state.lvlHighest && state.lvlHighest<100){ state.lvlHighest++; LS('cc_lvlHighest',state.lvlHighest); }
+    state.lvlCurrent = Math.min(100, state.lvlCurrent+1);
+    LS('cc_lvlCurrent',state.lvlCurrent);
+    buildLevels();
+    updateStatsUI();
   }
 }
 
-let humanSide='w';
 function newGame(){
-  game.reset();
-  const pick=colorSel.value;
-  humanSide = pick==='auto' ? (Math.random()<.5?'w':'b') : pick;
-  board.start(); updateStatus(); setBoardTheme(); startClocks();
-  if(humanSide==='b'){ // AI plays first
-    setTimeout(()=>{ game.ugly_move(bestMove()); board.position(game.fen()); updateStatus(); }, 300);
-  }
+  game.reset(); gameFinished=false; playerCapsThisGame=0;
+  state.mode=modeSel.value; LS('cc_mode',state.mode);
+  state.level=+levelSel.value; LS('cc_level',state.level);
+  state.side=colorSel.value; LS('cc_side',state.side);
+  state.lvlMode=lvlModeChk.checked; LS('cc_lvlMode',state.lvlMode);
+  state.lvlCurrent=+lvlSel.value; LS('cc_lvlCurrent',state.lvlCurrent);
+
+  humanSide = state.side==='auto'?(Math.random()<.5?'w':'b'):state.side;
+  setBoardTheme(); board.start(); updateStatus(); startClocks();
+  if(humanSide==='b'){ setTimeout(()=>{ const m=bestMove(); game.ugly_move(m); board.position(game.fen()); moveSound(); updateStatus(); },250); }
 }
 
-function onDragStart (src,piece) {
-  if (game.game_over()) return false;
-  if (humanSide==='w' && piece.search(/^b/)!==-1) return false;
-  if (humanSide==='b' && piece.search(/^w/)!==-1) return false;
+/* ===== Board Init ===== */
+board=Chessboard('board',{draggable:true,position:'start',onDragStart,onDrop,onSnapEnd});
+
+/* ===== Events ===== */
+skinSel.addEventListener('change',()=>{state.skin=+skinSel.value;LS('cc_skin',state.skin);document.body.style.setProperty('--brand',skins[state.skin].light);});
+boardSel.addEventListener('change',()=>{state.boardTheme=+boardSel.value;LS('cc_board',state.boardTheme);setBoardTheme();});
+$('#newBtn').onclick=newGame;
+$('#undoBtn').onclick=()=>{game.undo();board.position(game.fen());updateStatus();};
+$('#swapSidesBtn').onclick=()=>{humanSide = humanSide==='w'?'b':'w'; updateStatus();};
+$('#resetWinsBtn').onclick=()=>{if(confirm('Reset wins, games, captures and re-lock skins/boards?')){state.wins=0;state.games=0;state.totalPlayerCaps=0;state.lvlHighest=1;state.lvlCurrent=1;LS('cc_wins',0);LS('cc_games',0);LS('cc_caps',0);LS('cc_lvlHighest',1);LS('cc_lvlCurrent',1);$('#wins').textContent='0';refreshUnlocks();buildLevels();updateStatsUI();}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&interval)clearInterval(interval);});
+
+lvlModeChk.checked = !!state.lvlMode; levelSel.disabled = lvlModeChk.checked;
+lvlModeChk.addEventListener('change',()=>{levelSel.disabled=lvlModeChk.checked;});
+lvlSel.addEventListener('change',()=>{state.lvlCurrent=+lvlSel.value;LS('cc_lvlCurrent',state.lvlCurrent);});
+$('#lvlInfoBtn').onclick=()=>{const p=aiParamsFromStage(state.lvlCurrent); alert(`Level ${state.lvlCurrent}${p.boss?' (BOSS)':''}\nDepth: ${p.depth}\nNoise: ${p.noise.toFixed(2)}`);};
+
+$('#retryBtn').onclick=()=>{ lvlModeChk.checked=true; levelSel.disabled=true; lvlSel.value=state.lvlCurrent; newGame(); };
+
+/* ===== Stats Modal ===== */
+const modal=$('#statsModal');
+$('#statsBtn').onclick=()=>{ updateStatsUI(); modal.style.display='flex'; };
+$('#closeStats').onclick=()=>{ modal.style.display='none'; };
+function updateStatsUI(){
+  $('#stGames').textContent = state.games;
+  $('#stWins').textContent  = state.wins;
+  const winPct = state.games? Math.round(state.wins/state.games*100) : 0;
+  $('#stWinPct').textContent = winPct + '%';
+  const avgCaps = state.games? (state.totalPlayerCaps/state.games).toFixed(1) : '0.0';
+  $('#stAvgCaps').textContent = avgCaps;
+  $('#stHiLvl').textContent  = state.lvlHighest;
+  $('#stCurLvl').textContent = state.lvlCurrent;
+  const pct = Math.round((state.lvlHighest-1)/99*100); // 1->0%, 100->100%
+  $('#lvlProgBar').style.width = pct + '%';
+  $('#lvlProgText').textContent = pct + '% complete';
 }
-function onDrop (source, target) {
-  const move = game.move({from:source,to:target,promotion:'q'});
-  if (move===null) return 'snapback';
-  playSound(move.captured);
-  board.position(game.fen());
-  updateStatus();
-  setTimeout(()=>{
-    if(!game.game_over()){
-      const m = bestMove(); const wasCap = !!m.captured;
-      game.ugly_move(m); board.position(game.fen()); playSound(wasCap); updateStatus();
-    }
-  }, 250);
-}
-function onSnapEnd(){ board.position(game.fen()); }
 
-board = Chessboard('board', {draggable:true, position:'start', onDragStart, onDrop, onSnapEnd});
-
-/* ========= Skin & Board changes ========= */
-skinSel.addEventListener('change',()=>{
-  state.skin=parseInt(skinSel.value); LS('cc_skin',state.skin);
-  // simple visual: tint board border and labels using skin colors (pieces stay standard in this demo)
-  document.body.style.setProperty('--brand', skins[state.skin].light);
-});
-boardSel.addEventListener('change',()=>{
-  state.boardTheme=parseInt(boardSel.value); LS('cc_board',state.boardTheme); setBoardTheme();
-});
-
-/* ========= Controls ========= */
-document.getElementById('newBtn').onclick=newGame;
-document.getElementById('undoBtn').onclick=()=>{
-  game.undo(); board.position(game.fen()); updateStatus();
-};
-document.addEventListener('visibilitychange',()=>{ if(document.hidden && interval) clearInterval(interval); });
-
-/* Init */
-document.body.style.setProperty('--brand', skins[state.skin].light);
-newGame();
+/* ===== Populate & Start ===== */
+(function init(){
+  modeSel.value=state.mode; levelSel.value=state.level; colorSel.value=state.side;
+  document.body.style.setProperty('--brand',skins[state.skin].light);
+  updateStatsUI();
+  newGame();
+})();
 </script>
 </body>
 </html>
